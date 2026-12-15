@@ -1,4 +1,4 @@
-# Milestone 1 — Environmental Monitoring System V1
+# Environmental Monitoring System V1
 
 ## Project specification · Experiment A
 
@@ -38,3 +38,33 @@ Design and build a monitoring system that measures temperature and relative humi
 - Sessions: 30–60 minutes.
 - No cloud deployment in V1.
 - USB-powered, low-voltage electronics only.
+
+---
+
+### Milestone 1 — Sensor and timing
+
+**Completed**
+
+You've demonstrated:
+
+- Reading temperature and humidity from the DHT22.
+- Validating sensor readings.
+- Connecting the ESP32 to Wi-Fi.
+- Scheduling measurements using `millis()`.
+- Understanding why measurement should continue independently of network availability.
+- Designing a chronological store-and-forward approach.
+- Understanding volatile versus persistent storage.
+
+## Milestone 2 — Communication fundamentals
+
+**Concepts covered**
+
+You now understand:
+
+- Client-server communication.
+- IP addresses and ports.
+- HTTP requests and responses.
+- `POST` requests and JSON payloads.
+- HTTP status codes.
+- Server acknowledgements.
+- Why local network addressing matters.
