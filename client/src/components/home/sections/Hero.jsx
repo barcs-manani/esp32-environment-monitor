@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Filter } from "../Filter";
 import { EnvironmentChart } from "../EnvironmentChart";
 
@@ -11,7 +11,21 @@ const metrics = [
 
 const Readout = ({ label, unit, color, values }) => {
     const has = values.length > 0;
-    const fmt = (n) => (has ? n.toFixed(1) : "–");
+    const fmt = (n) => (has ? n.toFixed(1) : "-");
+    const stats = values.reduce(
+        (acc, value) => ({
+            min: Math.min(acc.min, value),
+            max: Math.max(acc.max, value),
+            sum: acc.sum + value
+        }),
+        {
+            min: Infinity,
+            max: -Infinity,
+            sum: 0
+        }
+    );
+    const average = stats.sum / values.length;
+
     return (
         <section className="rounded-2xl border border-(--line) border-t-4 bg-(--surface) p-5" style={{ borderTopColor: color }}>
             <h2 className="font-medium text-(--muted)">{label}</h2>
@@ -20,9 +34,9 @@ const Readout = ({ label, unit, color, values }) => {
             </p>
             <dl className="mt-2 flex gap-6 text-sm text-(--muted)">
                 {[
-                    ["Low", Math.min(...values)],
-                    ["Average", values.reduce((a, b) => a + b, 0) / values.length],
-                    ["High", Math.max(...values)],
+                    ["Low", stats.min],
+                    ["Average", average],
+                    ["High", stats.max],
                 ].map(([name, n]) => (
                     <div key={name} className="flex gap-1.5">
                         <dt>{name}</dt>
@@ -38,14 +52,14 @@ export const Hero = () => {
     const [dhtData, setDhtData] = useState([]);
     const [fetchError, setFetchError] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [queryStr, setQueryStr] = useState("");
 
-    const handleSubmit = async (queryString) => {
-        setLoading(true);
-        setFetchError(null);
+    const fetchData = useCallback(async (queryString) => {
         try {
-            const response = await fetch(`/api/readings?${queryString}`);
+            const response = await fetch(`/api/readings?${queryString}`, { cache: "no-store" });
             const res = await response.json();
             if (!response.ok) throw new Error(res.error || "Failed to load data");
+            if (!Array.isArray(res)) throw new Error("Unexpected API response format.");
             setDhtData(res);
         } catch (err) {
             console.error("Error fetching data: ", err);
@@ -54,7 +68,26 @@ export const Hero = () => {
         } finally {
             setLoading(false);
         }
+    }, []);
+
+    const handleSubmit = async (queryString, type) => {
+        if (type !== "custom") setQueryStr(queryString);
+        setLoading(true);
+        setFetchError(null);
+        await fetchData(queryString);
     };
+
+    useEffect(() => {
+        if (!queryStr) return;
+        
+        const interv = setTimeout(() => {
+            setLoading(true);
+            setFetchError(null);
+            fetchData(queryStr);
+        }, 30000);
+
+        return () => clearInterval(interv);
+    }, [fetchData, queryStr]);
 
     const sorted = [...dhtData].sort((a, b) => new Date(a.recordedAt) - new Date(b.recordedAt));
     const latest = sorted.at(-1);

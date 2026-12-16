@@ -9,7 +9,7 @@
 #define WIFI_PASSWORD "Manhshshsgwaxj"
 #define DHT_PIN 5
 
-String HOST_NAME = "https://monday-nuclear-could-chargers.trycloudflare.com";
+String HOST_NAME = "https://removal-nation-tennis-marcus.trycloudflare.com";
 String PATH_NAME = "/api/readings";
 
 DHT dht_22(DHT_PIN, DHT22);
@@ -44,7 +44,7 @@ void setup() {
 
   IPAddress serverIP;
   Serial.println("Testing DNS resolution...");
-  if (WiFi.hostByName("monday-nuclear-could-chargers.trycloudflare.com", serverIP)) {
+  if (WiFi.hostByName("removal-nation-tennis-marcus.trycloudflare.com", serverIP)) {
     Serial.print("Cloudflare IP: ");
     Serial.println(serverIP);
   } else {

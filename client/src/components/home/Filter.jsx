@@ -49,6 +49,11 @@ export const Filter = ({
                 return;
             }
 
+            if (new Date(from) >= new Date(to)) {
+                setError("Start date must precede end date.");
+                return;
+            }
+
             params.set("from", from);
             params.set("to", to);
         } else {
@@ -60,7 +65,7 @@ export const Filter = ({
             params.set("period", periodNum);
         }
         setError("");
-        onSubmit(params);
+        onSubmit(params, type);
     };
 
     const customFields = () => (
