@@ -31,8 +31,6 @@ export function useDHTFetch(enableRefetch) {
         if (!enableRefetch) return;
 
         const interv = setInterval(() => {
-            setLoading(true);
-            setFetchError(null);
             fetchDHTData(queryStr);
         }, 30000);
 
