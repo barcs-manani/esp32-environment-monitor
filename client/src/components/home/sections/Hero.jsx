@@ -55,7 +55,7 @@ export const Hero = () => {
     const { fetchDHTData, isLoading, dhtData, fetchError } = useDHTFetch(enableRefresh);
 
     const handleSubmit = async (queryString, type) => {
-        if (type !== "custom") setEnableRefresh(true);
+        setEnableRefresh(type !== "custom");
         await fetchDHTData(queryString, true);
     };
 
@@ -66,7 +66,7 @@ export const Hero = () => {
         <div className="w-full flex justify-center">
             <div className="mx-auto flex w-full max-w-(--max-w) flex-col gap-5">
                 <header>
-                    <h1 className="font-(family-name:--font-display) text-4xl font-semibold">Environment monitor</h1>
+                    <h1 className="font-(family-name:--font-display) text-4xl font-semibold">Celcius Environment Monitor</h1>
                     <p className="text-(--muted)">
                         {latest
                             ? `Latest reading in this range: ${new Date(latest.recordedAt).toLocaleString()}`
