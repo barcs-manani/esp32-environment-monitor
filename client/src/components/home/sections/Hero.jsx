@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Filter } from "../Filter";
 import { EnvironmentChart } from "../EnvironmentChart";
+import { useDHTFetch } from "@/hooks/useDHTFetch";
 
 const metrics = [
     { key: "temperature", label: "Temperature", unit: "°C", color: "var(--temp)" },
@@ -49,45 +50,14 @@ const Readout = ({ label, unit, color, values }) => {
 };
 
 export const Hero = () => {
-    const [dhtData, setDhtData] = useState([]);
-    const [fetchError, setFetchError] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [queryStr, setQueryStr] = useState("");
+    const [enableRefresh, setEnableRefresh] = useState(false);
 
-    const fetchData = useCallback(async (queryString) => {
-        try {
-            const response = await fetch(`/api/readings?${queryString}`, { cache: "no-store" });
-            const res = await response.json();
-            if (!response.ok) throw new Error(res.error || "Failed to load data");
-            if (!Array.isArray(res)) throw new Error("Unexpected API response format.");
-            setDhtData(res);
-        } catch (err) {
-            console.error("Error fetching data: ", err);
-            setDhtData([]);
-            setFetchError(err.message || "Failed to load data");
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    const { fetchDHTData, isLoading, dhtData, fetchError } = useDHTFetch(enableRefresh);
 
     const handleSubmit = async (queryString, type) => {
-        if (type !== "custom") setQueryStr(queryString);
-        setLoading(true);
-        setFetchError(null);
-        await fetchData(queryString);
+        if (type !== "custom") setEnableRefresh(true);
+        await fetchDHTData(queryString, true);
     };
-
-    useEffect(() => {
-        if (!queryStr) return;
-        
-        const interv = setTimeout(() => {
-            setLoading(true);
-            setFetchError(null);
-            fetchData(queryStr);
-        }, 30000);
-
-        return () => clearInterval(interv);
-    }, [fetchData, queryStr]);
 
     const sorted = [...dhtData].sort((a, b) => new Date(a.recordedAt) - new Date(b.recordedAt));
     const latest = sorted.at(-1);
@@ -103,13 +73,13 @@ export const Hero = () => {
                             : "Choose a range to see temperature and humidity."}
                     </p>
                 </header>
-                <Filter onSubmit={handleSubmit} loading={loading} />
+                <Filter onSubmit={handleSubmit} loading={isLoading} />
                 <div className="grid gap-5 sm:grid-cols-2">
                     {metrics.map(({ key, ...m }) => (
                         <Readout key={key} {...m} values={sorted.map((d) => Number(d[key]))} />
                     ))}
                 </div>
-                <EnvironmentChart error={fetchError} data={sorted} loading={loading} />
+                <EnvironmentChart error={fetchError} data={sorted} loading={isLoading} />
             </div>
         </div>
     );
