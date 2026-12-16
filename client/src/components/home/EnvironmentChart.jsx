@@ -29,7 +29,7 @@ const EnvironmentChart = ({
                 : null;
 
     return (
-        <div className="h-[420px] w-full rounded-2xl border border-(--line) bg-(--surface) p-3 sm:p-5">
+        <div className="h-105 w-full rounded-2xl border border-(--line) bg-(--surface) p-3 sm:p-5">
             {message ? (
                 <p role="status" className={`flex h-full items-center justify-center text-center ${error && !loading ? "text-(--temp)" : "text-(--muted)"}`}>
                     {message}
