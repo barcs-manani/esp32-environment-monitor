@@ -19,7 +19,7 @@ export function useDHTFetch(enableRefetch) {
             if (!Array.isArray(res)) throw new Error("Unexpected API response format.");
             setDhtData(res);
         } catch (err) {
-            console.error("Error fetching data: ", err);
+            console.error("Error fetching data: ", err.message);
             setDhtData([]);
             setFetchError(err.message || "Failed to load data");
         } finally {
@@ -44,3 +44,41 @@ export function useDHTFetch(enableRefetch) {
         fetchDHTData
     }
 };
+
+export function useDHTFetchLast() {
+    const [lastEntry, setLastEntry] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [fetchError, setFetchError] = useState(null);
+
+    const fetchDHTLatest = useCallback(async () => {
+        setLoading(true);
+        setFetchError(null);
+        try {
+            const response = await fetch("/api/readings/latest", { cache: "no-store" });
+            const res = await response.json();
+            if (!response.ok) throw new Error(res.error || "Failed to fetch latest record");
+            if (typeof res !== "object") throw new Error("Unexpected API response format.");
+            setLastEntry(res);
+        } catch (err) {
+            console.error("Error fetching latest record: ", err.message);
+            setLastEntry(null);
+            setFetchError(err.message || "Failed to load latest record");
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        const interv = setInterval(() => {
+            fetchDHTLatest();
+        }, 15000);
+
+        return () => clearInterval(interv);
+    }, [fetchDHTLatest]);
+
+    return {
+        lastEntry,
+        isLoading: loading,
+        fetchError
+    }
+}
