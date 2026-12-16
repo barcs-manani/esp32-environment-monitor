@@ -20,4 +20,5 @@ model DHT22Data {
     recordedAt  DateTime @default(now()) @db.Timestamptz()
 
     @@map("dht22_data")
+    @@index([recordedAt])
 }
