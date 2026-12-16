@@ -18,6 +18,20 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata = {
   title: "Celcius Monitoring",
   description: "Environment monitoring system that combines an ESP32 microcontroller, DHT22 sensor, cloudflare tunnel and NextJS webapp",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      {
+        url: "/icons/light-theme-icons/favicon.ico",
+        media: "(prefers-color-scheme: light)"
+      },
+      {
+        url: "/icons/dark-theme-icons/favicon.ico",
+        media: "(prefers-color-scheme: dark)"
+      }
+    ],
+    apple: "/icons/apple-touch-icon.png"
+  }
 };
 
 export default function RootLayout({ children }) {
