@@ -3,11 +3,13 @@
 #include <WiFiClientSecure.h>
 #include <DHT.h>
 
-#define WIFI_SSID "poaMEMDI1_plus"
-#define WIFI_PASSWORD "@Ayora1973"
+// #define WIFI_SSID "poaMEMDI1_plus"
+// #define WIFI_PASSWORD "@Ayora1973"
+#define WIFI_SSID "Barc's infinix"
+#define WIFI_PASSWORD "Manhshshsgwaxj"
 #define DHT_PIN 5
 
-String HOST_NAME = "https://urge-goat-milton-ordering.trycloudflare.com";
+String HOST_NAME = "https://monday-nuclear-could-chargers.trycloudflare.com";
 String PATH_NAME = "/api/readings";
 
 DHT dht_22(DHT_PIN, DHT22);
@@ -26,7 +28,7 @@ void setup() {
 
   Serial.println("Initializing WiFi");
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WIFI_CHANNEL);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Connecting to WiFi ");
   Serial.print(WIFI_SSID);
   while (WiFi.status() != WL_CONNECTED) {
@@ -42,7 +44,7 @@ void setup() {
 
   IPAddress serverIP;
   Serial.println("Testing DNS resolution...");
-  if (WiFi.hostByName("urge-goat-milton-ordering.trycloudflare.com", serverIP)) {
+  if (WiFi.hostByName("monday-nuclear-could-chargers.trycloudflare.com", serverIP)) {
     Serial.print("Cloudflare IP: ");
     Serial.println(serverIP);
   } else {
