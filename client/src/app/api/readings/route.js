@@ -20,8 +20,12 @@ export async function POST(request) {
     }
 
     try {
-        const { temperature, humidity } = body;
+        const { deviceId, readingId, temperature, humidity } = body;
         if (
+            typeof deviceId !== "string" ||
+            !deviceId.trim() ||
+            typeof readingId !== "number" ||
+            !Number.isFinite(readingId) ||
             typeof temperature !== "number" ||
             !Number.isFinite(temperature) ||
             typeof humidity !== "number" ||
@@ -33,8 +37,17 @@ export async function POST(request) {
             )
         }
 
-        const readingReg = await prisma.dHT22Data.create({
-            data: {
+        const readingReg = await prisma.dHT22Data.upsert({
+            where: {
+                deviceId_readingId: {
+                    deviceId: deviceId,
+                    readingId: BigInt(readingId),
+                }
+            },
+            update: {},
+            create: {
+                deviceId,
+                readingId: BigInt(readingId),
                 humidity,
                 temperature
             },
@@ -49,6 +62,8 @@ export async function POST(request) {
                 success: true,
                 message: "Reading received and saved",
                 data: {
+                    deviceId: deviceId,
+                    readingId: readingId,
                     temperature: temperature,
                     humidity: humidity,
                     recordedAt: readingReg.recordedAt.toISOString(),
