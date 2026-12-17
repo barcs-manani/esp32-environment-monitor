@@ -6,7 +6,7 @@ import { EnvironmentChart } from "../EnvironmentChart";
 import { useDHTFetch, useDHTFetchLast } from "@/hooks/useDHTFetch";
 
 
-const OFFLINE_AFTER_MS = 30_000;
+const OFFLINE_AFTER_MS = 40_000;
 
 const DeviceStatus = ({ recordedAt }) => {
     const [now, setNow] = useState(null);
