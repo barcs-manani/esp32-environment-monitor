@@ -14,11 +14,14 @@ datasource db {
 }
 
 model DHT22Data {
-    id          BigInt   @id @default(autoincrement())
-    humidity    Decimal  @db.Decimal(10, 2)
-    temperature Decimal  @db.Decimal(10, 2)
-    recordedAt  DateTime @default(now()) @db.Timestamptz()
+  id          BigInt   @id @default(autoincrement())
+  deviceId    String   @db.VarChar(200)
+  readingId   BigInt   
+  humidity    Decimal  @db.Decimal(10, 2)
+  temperature Decimal  @db.Decimal(10, 2)
+  recordedAt  DateTime @default(now()) @db.Timestamptz()
 
-    @@map("dht22_data")
-    @@index([recordedAt])
+  @@unique([deviceId, readingId])
+  @@index([recordedAt])
+  @@map("dht22_data")
 }
