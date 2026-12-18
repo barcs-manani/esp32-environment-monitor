@@ -8,20 +8,27 @@
 #define WIFI_PASSWORD ""
 #define DHT_PIN 5
 
-const char* NS = "neck-starring-annual-peers.trycloudflare.com";
+const char* DEVICE_ID = "ESP32-A-1226";
+
+const char* NS = "powerseller-chocolate-culture-jesus.trycloudflare.com";
 String HOST_NAME = "https://" + String(NS);
 String PATH_NAME = "/api/readings";
 
 DHT dht_22(DHT_PIN, DHT22);
 
-// Sensor query interval
-const unsigned long INTERVAL = 30000;
+const unsigned long WIFI_CHECK_INTERVAL = 200;
+bool WIFI_CONNECTED = false;
+unsigned long lastWiFiCheck = 0;
+
+// Sensor query SENSOR_READ_INTERVAL
+const unsigned long SENSOR_READ_INTERVAL = 30000;
 unsigned long lastMeasurement = 0;
 
 // Storage
 Preferences preferences;
 unsigned long nextReadingId = 1;
 unsigned long oldestPendingId = 1;
+unsigned long nextPendingId = 1;
 
 void initializeFlashMemory() {
   Serial.println("Initializing Flash memory...");
@@ -35,28 +42,24 @@ void initializeFlashMemory() {
 
   nextReadingId = preferences.getULong("nextId", 1);
   oldestPendingId = preferences.getULong("oldestId", 1);
+  nextPendingId = preferences.getULong("nextPendingId", 1);
 
   Serial.print("Next reading ID: ");
   Serial.println(nextReadingId);
 
   Serial.print("Oldest pending ID: ");
   Serial.println(oldestPendingId);
+
+  Serial.print("Next pending ID: ");
+  Serial.println(nextPendingId);
 }
 
 void initializeWiFi() {
-  Serial.println("Initializing WiFi");
+  Serial.println("Initializing WiFi...");
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("Connecting to WiFi ");
-  Serial.print(WIFI_SSID);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(200);
-    Serial.print(".");
-  }
-  Serial.println("Connected!");
-
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
+  Serial.print("[WIFI] ~ Connecting to WiFi: ");
+  Serial.println(WIFI_SSID);
 }
 
 void testDNSResolution() {
@@ -89,6 +92,7 @@ void setup() {
 
   const unsigned long start = millis();
   lastMeasurement = start;
+  lastWiFiCheck = start;
 }
 
 void readSavedReading(unsigned long id) {
@@ -105,7 +109,7 @@ void readSavedReading(unsigned long id) {
 
 String getNextPendingReading() {
   // Check empty queue
-  if (oldestPendingId >= nextReadingId) {
+  if (oldestPendingId >= nextPendingId) {
     Serial.println("[FLASH] ~ Memory queue is empty!");
     return "";
   }
@@ -146,27 +150,36 @@ bool acknowledgeReading(unsigned long id) {
   return true;
 }
 
-void saveReading(float temperature, float humidity) {
-  String key = "reading_" + String(nextReadingId);
-  String payload = constructPayload(temperature, humidity);
+String constructPayload(float temperature, float humidity, unsigned long readingId) {
+  String payload = "{\"deviceId\": \"" + String(DEVICE_ID)
+                   + "\", \"readingId\": " + String(readingId)
+                   + ", \"temperature\": " + String(temperature, 2)
+                   + ", \"humidity\": " + String(humidity, 2) + "}";
+  return payload;
+}
+
+bool generateReadingId(unsigned long& readingId) {
+  readingId = nextReadingId;
+  unsigned long updatedNextId = nextReadingId + 1;
+  if (preferences.putULong("nextId", updatedNextId) == 0) {
+    Serial.println("[FLASH][ERROR] ~ Failed to persist reading ID!");
+    return false;
+  }
+  nextReadingId = updatedNextId;
+  return true;
+}
+
+void saveReading(unsigned long readingId, String payload) {
+  String key = "reading_" + String(readingId);
 
   size_t bytesWritten = preferences.putString(key.c_str(), payload);
   if (bytesWritten > 0) {
     Serial.println("[FLASH] ~ Reading saved successfully!");
-    Serial.println("ID: " + String(nextReadingId));
+    Serial.println("ID: " + String(readingId));
     Serial.println("Payload: " + payload);
-
-    nextReadingId++;
-    preferences.putULong("nextId", nextReadingId);
   } else {
     Serial.println("[FLASH][ERROR] ~ Failed to save reading.");
   }
-}
-
-String constructPayload(float temperature, float humidity) {
-  String payload = "{\"temperature\": " + String(temperature, 2)
-                   + ", \"humidity\": " + String(humidity, 2) + "}";
-  return payload;
 }
 
 const char* test_ca = "";
@@ -178,12 +191,20 @@ void sendReading(float temperature, float humidity) {
   // client.setCACert(test_ca);
   client.setInsecure();
 
+  unsigned long readingId;
+  if(!generateReadingId(readingId)) {
+    return;
+  }
+
+  // Construct JSON payload
+  String payload = constructPayload(temperature, humidity, readingId);
+
   // Initialize HTTP connection
   String url = HOST_NAME + PATH_NAME;
   Serial.println("Initializing HTTP connection");
   if (!http.begin(client, url)) {
     Serial.println(("[HTTP][ERROR] ~ Failed to initialize HTTP connection!"));
-    saveReading(temperature, humidity);
+    saveReading(readingId, payload);
     return;
   }
 
@@ -202,28 +223,29 @@ void sendReading(float temperature, float humidity) {
       Serial.println(httpCode);
 
       String response = http.getString();
-      Serial.println("[HTTP] ~ Server response: ");
+      Serial.print("[HTTP] ~ Server response: ");
       Serial.println(response);
 
       if (!acknowledgeReading(oldestPendingId)) {
         return;
       }
       nextPayload = getNextPendingReading();
+      if (nextPayload.length() <= 0) {
+        nextPendingId = oldestPendingId;
+      }
     } else {
       Serial.print("[HTTP][ERROR] ~ POST Failed: ");
       Serial.print(httpCode);
       Serial.println(http.errorToString(httpCode));
 
       // Save latest & Stop sending
-      saveReading(temperature, humidity);
+      saveReading(readingId, payload);
       http.end();
       return;
     }
   }
 
-  // Construct JSON payload
-  String payload = constructPayload(temperature, humidity);
-  Serial.println("Sending: " + payload);
+  Serial.println("Sending...: " + payload);
 
   // Send latest POST request
   int httpCode = http.POST(payload);
@@ -234,7 +256,7 @@ void sendReading(float temperature, float humidity) {
     Serial.println(httpCode);
 
     String response = http.getString();
-    Serial.println("[HTTP] ~ Server response: ");
+    Serial.print("[HTTP] ~ Server response: ");
     Serial.println(response);
   } else {
     Serial.print("[HTTP][ERROR] ~ POST Failed: ");
@@ -242,7 +264,7 @@ void sendReading(float temperature, float humidity) {
     Serial.println(http.errorToString(httpCode));
 
     // Save to Flash
-    saveReading(temperature, humidity);
+    saveReading(readingId, payload);
   }
 
   // Close connection
@@ -252,12 +274,31 @@ void sendReading(float temperature, float humidity) {
 void loop() {
   // put your main code here, to run repeatedly:
   const unsigned long now = millis();
-  if (now - lastMeasurement >= INTERVAL) {
+  if (now - lastWiFiCheck >= WIFI_CHECK_INTERVAL) {
+    bool currentlyConnected = (WiFi.status() == WL_CONNECTED);
+    if (currentlyConnected && !WIFI_CONNECTED) {
+      Serial.println("..................................");
+      Serial.println("[WIFI] ~ Connected!");
+      Serial.print("[WIFI] ~ IP Address: ");
+      Serial.println(WiFi.localIP());
+      Serial.println("..................................");
+      testDNSResolution();
+      Serial.println("...................................");
+    } else if (!currentlyConnected && WIFI_CONNECTED) {
+      Serial.println("..................................");
+      Serial.println("[WIFI][ERROR] ~ Connection lost!");
+      Serial.println("..................................");
+    }
+    WIFI_CONNECTED = currentlyConnected;
+    lastWiFiCheck = millis();
+  }
+
+  if (now - lastMeasurement >= SENSOR_READ_INTERVAL) {
     float humidity = dht_22.readHumidity();
     float tempC = dht_22.readTemperature();
 
     if (isnan(tempC) || isnan(humidity)) {
-      Serial.println("Failed to read from DHT22 sensor!");
+      Serial.println("[DHT22][ERROR] ~ Failed to read from sensor!");
     } else {
       float tempF = (tempC * 1.8) + 32;
 
@@ -274,7 +315,6 @@ void loop() {
 
       sendReading(tempC, humidity);
     }
-    const unsigned long newNow = millis();
-    lastMeasurement = newNow;
+    lastMeasurement = millis();
   }
 }
